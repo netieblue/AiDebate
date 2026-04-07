@@ -1,0 +1,25 @@
+@using DebateApp.Client.Services
+
+<div class="round-card @(Round.HasError ? "round-card--error" : "")">
+    <div class="round-header">Round @Round.RoundNumber</div>
+
+    @if (Round.IsLoading)
+    {
+        <div class="round-loading">
+            <span class="spinner" />
+            <span>답변 생성 중...</span>
+        </div>
+    }
+    else if (Round.HasError)
+    {
+        <textarea class="round-error-text" readonly>@Round.ErrorText</textarea>
+    }
+    else
+    {
+        <textarea class="round-response-text" readonly>@Round.Text</textarea>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RoundEntryState Round { get; set; } = default!;
+}

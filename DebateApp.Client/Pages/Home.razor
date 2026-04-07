@@ -1,0 +1,107 @@
+@page "/"
+@using DebateApp.Client.Components
+@using DebateApp.Client.Services
+@inject DebateHubService   HubService
+@inject DebateStateService State
+@inject NavigationManager  Nav
+@inject IConfiguration     Config
+@implements IAsyncDisposable
+
+<PageTitle>AI 토론</PageTitle>
+
+<div class="app-container">
+    <header class="app-header">
+        <h1 class="app-title">AI 토론</h1>
+        <p class="app-subtitle">ChatGPT vs Gemini · Claude 심판</p>
+    </header>
+
+    <DebateControls State="State" OnStart="StartDebate" OnCancel="CancelDebate" />
+
+    <div class="panels-container">
+        <AiPanel Panel="State.ChatGptPanel" />
+        <AiPanel Panel="State.GeminiPanel" />
+    </div>
+
+    <ClaudePanel Claude="State.Claude" />
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        // appsettings.Development.json에 HubUrl이 있으면 사용 (Client 단독 실행 시),
+        // 없으면 상대 경로 (Server가 Client를 호스팅할 때 동일 origin)
+        var configured = Config["HubUrl"];
+        var hubUrl = string.IsNullOrWhiteSpace(configured)
+            ? Nav.ToAbsoluteUri("/hubs/debate").ToString()
+            : configured;
+
+        HubService.OnSessionStarted  += HandleSessionStarted;
+        HubService.OnStatusChanged   += HandleStatusChanged;
+        HubService.OnRoundCompleted  += HandleRoundCompleted;
+        HubService.OnDebateCompleted += HandleDebateCompleted;
+        HubService.OnDebateError     += HandleDebateError;
+        HubService.OnDebateCancelled += HandleDebateCancelled;
+
+        await HubService.ConnectAsync(hubUrl);
+    }
+
+    private async Task StartDebate()
+    {
+        State.ResetState();
+        await InvokeAsync(StateHasChanged);
+        await HubService.StartDebateAsync(State.Question, State.RoundCount);
+    }
+
+    private async Task CancelDebate()
+    {
+        await HubService.CancelDebateAsync();
+    }
+
+    // Hub event handlers — all arrive on thread-pool; InvokeAsync ensures UI thread safety
+
+    private async Task HandleSessionStarted(string sessionId)
+    {
+        State.HandleSessionStarted(sessionId);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleStatusChanged(string message, int role)
+    {
+        State.HandleStatusChanged(message, role);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleRoundCompleted(DebateApp.Shared.Models.DebateRound round)
+    {
+        State.HandleRoundCompleted(round);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleDebateCompleted(DebateApp.Shared.Models.DebateSession session)
+    {
+        State.HandleDebateCompleted(session);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleDebateError(string message)
+    {
+        State.HandleDebateError(message);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleDebateCancelled()
+    {
+        State.HandleDebateCancelled();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        HubService.OnSessionStarted  -= HandleSessionStarted;
+        HubService.OnStatusChanged   -= HandleStatusChanged;
+        HubService.OnRoundCompleted  -= HandleRoundCompleted;
+        HubService.OnDebateCompleted -= HandleDebateCompleted;
+        HubService.OnDebateError     -= HandleDebateError;
+        HubService.OnDebateCancelled -= HandleDebateCancelled;
+    }
+}

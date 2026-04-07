@@ -1,0 +1,157 @@
+@page "/about"
+
+<PageTitle>About — AiDebate</PageTitle>
+
+<div class="about-container">
+
+    <section class="about-hero">
+        <h1 class="about-title">AiDebate</h1>
+        <p class="about-tagline">ChatGPT와 Gemini가 토론하고, Claude가 심판합니다.</p>
+        <p class="about-tagline-en">ChatGPT vs Gemini · Judged by Claude · Real-time via SignalR</p>
+        <div class="badge-row">
+            <span class="badge badge-dotnet">.NET 10</span>
+            <span class="badge badge-blazor">Blazor WASM</span>
+            <span class="badge badge-signalr">SignalR</span>
+            <span class="badge badge-openai">OpenAI GPT-4o</span>
+            <span class="badge badge-gemini">Gemini 2.5 Flash</span>
+            <span class="badge badge-claude">Claude</span>
+        </div>
+    </section>
+
+    <section class="about-section">
+        <h2 class="about-section-title">프로젝트 개요</h2>
+        <p class="about-desc">
+            세 개의 AI API를 실시간으로 오케스트레이션하는 웹 애플리케이션입니다.
+            사용자가 토론 주제를 입력하면 ChatGPT와 Gemini가 N라운드에 걸쳐 논쟁하고,
+            Claude가 중재자로서 최종 결론을 내립니다.
+            각 라운드는 <strong>병렬(Task.WhenAll)</strong>로 처리되며,
+            결과는 SignalR을 통해 <strong>실시간</strong>으로 브라우저에 push됩니다.
+        </p>
+    </section>
+
+    <section class="about-section">
+        <h2 class="about-section-title">핵심 구현 포인트</h2>
+        <div class="highlight-grid">
+
+            <div class="highlight-card">
+                <div class="highlight-icon">⚡</div>
+                <h3 class="highlight-title">병렬 AI 호출 + 장애 격리</h3>
+                <p class="highlight-desc">
+                    ChatGPT와 Gemini를 <code>Task.WhenAll</code>로 동시에 호출합니다.
+                    한쪽이 실패해도 나머지 AI는 계속 토론을 진행하며,
+                    실패한 AI는 이후 라운드에서 자동 제외됩니다.
+                </p>
+            </div>
+
+            <div class="highlight-card">
+                <div class="highlight-icon">📡</div>
+                <h3 class="highlight-title">SignalR 실시간 Push</h3>
+                <p class="highlight-desc">
+                    폴링이 아닌 WebSocket 기반 SignalR로 라운드 완료 시마다
+                    서버가 클라이언트에 직접 push합니다.
+                    취소 신호도 Client → Server 방향으로 전달되어
+                    브라우저 탭을 닫으면 서버의 AI 호출이 자동으로 중단됩니다.
+                </p>
+            </div>
+
+            <div class="highlight-card">
+                <div class="highlight-icon">🔒</div>
+                <h3 class="highlight-title">API 키 완전 격리</h3>
+                <p class="highlight-desc">
+                    Blazor WASM 클라이언트는 SignalR만 사용하며
+                    AI API 키에 전혀 접근하지 않습니다.
+                    모든 키는 서버의 <code>appsettings.json</code>에만 존재합니다.
+                </p>
+            </div>
+
+            <div class="highlight-card">
+                <div class="highlight-icon">⏱️</div>
+                <h3 class="highlight-title">Gemini 타임아웃 전략</h3>
+                <p class="highlight-desc">
+                    <code>gemini-2.5-flash</code>는 thinking 과정으로 수십 초가 소요됩니다.
+                    CTS를 재시도 루프 바깥에 배치해 전체 예산(120s)을 재시도 간에 공유하는
+                    전략으로 대응합니다.
+                </p>
+            </div>
+
+            <div class="highlight-card">
+                <div class="highlight-icon">🏗️</div>
+                <h3 class="highlight-title">DI 수명 설계</h3>
+                <p class="highlight-desc">
+                    <code>IDebateService</code>를 Transient으로 등록해
+                    Singleton이 Scoped <code>HttpClient</code>를 캡처하는
+                    DI 수명 불일치 문제를 방지합니다.
+                    <code>DebateSessionStore</code>는 Singleton으로
+                    connectionId → CTS 매핑을 관리합니다.
+                </p>
+            </div>
+
+            <div class="highlight-card">
+                <div class="highlight-icon">🔗</div>
+                <h3 class="highlight-title">강타입 Hub 계약</h3>
+                <p class="highlight-desc">
+                    <code>IDebateHubClient</code> 인터페이스를 Shared 프로젝트에 정의해
+                    Server Hub와 Client 모두 컴파일 타임에 메시지 계약을 검증합니다.
+                    런타임 문자열 오타 없이 타입 안전성을 보장합니다.
+                </p>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="about-section">
+        <h2 class="about-section-title">아키텍처</h2>
+        <div class="arch-diagram">
+            <pre class="arch-pre">
+┌──────────────────────────────────────────┐
+│  Browser  (Blazor WASM)                  │
+│  DebateStateService ← SignalR events     │
+│  Home.razor                              │
+│    ├─ AiPanel (ChatGPT)                  │
+│    ├─ AiPanel (Gemini)                   │
+│    └─ ClaudePanel                        │
+└───────────────┬──────────────────────────┘
+                │ WebSocket (SignalR)
+                ▼
+┌──────────────────────────────────────────┐
+│  ASP.NET Core Server                     │
+│  DebateHub                               │
+│    └─ Task.Run (non-blocking)            │
+│         └─ DebateService                 │
+│              ├─ Task.WhenAll             │
+│              │    ├─ ChatGptService      │──▶ OpenAI API
+│              │    └─ GeminiService       │──▶ Gemini API
+│              └─ ClaudeService            │──▶ Anthropic API
+│                                          │
+│  API Keys: appsettings.json (서버 전용)  │
+└──────────────────────────────────────────┘</pre>
+        </div>
+    </section>
+
+    <section class="about-section">
+        <h2 class="about-section-title">기술 스택</h2>
+        <div class="tech-table-wrap">
+            <table class="tech-table">
+                <thead>
+                    <tr><th>영역</th><th>기술</th><th>비고</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Frontend</td><td>Blazor WebAssembly</td><td>.NET 10</td></tr>
+                    <tr><td>Backend</td><td>ASP.NET Core</td><td>.NET 10, Web API</td></tr>
+                    <tr><td>실시간 통신</td><td>SignalR</td><td>WebSocket + Long-polling fallback</td></tr>
+                    <tr><td>ChatGPT</td><td>OpenAI SDK 2.1.0</td><td>gpt-4o / gpt-4o-mini</td></tr>
+                    <tr><td>Gemini</td><td>Mscc.GenerativeAI 3.1.0</td><td>gemini-2.5-flash</td></tr>
+                    <tr><td>Claude</td><td>Anthropic REST API</td><td>claude-opus-4-5</td></tr>
+                    <tr><td>아키텍처</td><td>Clean Architecture</td><td>Shared / Server / Client 3-tier</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="about-section about-section--last">
+        <a class="btn-goto-debate" href="/">토론 시작하기 →</a>
+    </section>
+
+</div>
+
+@code { }

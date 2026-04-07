@@ -1,0 +1,35 @@
+# ========================
+# .NET / Build artifacts
+# ========================
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.nupkg
+*.snupkg
+
+# ========================
+# API 키 보호 (절대 커밋 금지)
+# ========================
+DebateApp.Server/appsettings.json
+DebateApp.Server/appsettings.*.json
+!DebateApp.Server/appsettings.example.json
+
+# ========================
+# Blazor WASM
+# ========================
+DebateApp.Client/wwwroot/appsettings.Development.json
+
+# ========================
+# IDE
+# ========================
+.idea/
+.vscode/settings.json
+*.DotSettings.user
+
+# ========================
+# OS
+# ========================
+.DS_Store
+Thumbs.db

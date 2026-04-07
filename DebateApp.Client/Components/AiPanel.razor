@@ -1,0 +1,35 @@
+@using DebateApp.Client.Services
+
+<div class="ai-panel">
+    <div class="panel-header @(Panel.HasFailed ? "panel-header--failed" : "")">
+        <span class="panel-title">@Panel.Title</span>
+
+        @if (Panel.IsLoading)
+        {
+            <span class="spinner spinner--small" />
+        }
+
+        <span class="panel-status">@Panel.StatusText</span>
+
+        @if (Panel.HasFailed)
+        {
+            <span class="failure-badge">토론 제외됨</span>
+        }
+    </div>
+
+    <div class="panel-body">
+        @if (Panel.Rounds.Count == 0 && !Panel.IsLoading)
+        {
+            <div class="panel-placeholder">토론이 시작되면 답변이 여기에 표시됩니다.</div>
+        }
+
+        @foreach (var round in Panel.Rounds)
+        {
+            <RoundEntry Round="round" />
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AiPanelState Panel { get; set; } = default!;
+}

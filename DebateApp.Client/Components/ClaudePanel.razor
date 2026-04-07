@@ -1,0 +1,38 @@
+@using DebateApp.Client.Services
+
+<div class="claude-panel">
+    <div class="claude-header">
+        <span class="claude-title">Claude — 최종 결론</span>
+        @if (Claude.IsLoading)
+        {
+            <span class="spinner spinner--small" />
+            <span class="claude-status">@Claude.Status</span>
+        }
+    </div>
+
+    <div class="claude-body">
+        @if (Claude.IsLoading)
+        {
+            <div class="claude-placeholder">최종 결론을 작성 중입니다...</div>
+        }
+        else if (!string.IsNullOrEmpty(Claude.Error))
+        {
+            <div class="claude-error-border">
+                <div class="claude-error-label">Claude 오류</div>
+                <textarea class="claude-error-text" readonly>@Claude.Error</textarea>
+            </div>
+        }
+        else if (!string.IsNullOrEmpty(Claude.Summary))
+        {
+            <textarea class="claude-summary-text" readonly>@Claude.Summary</textarea>
+        }
+        else
+        {
+            <div class="claude-placeholder">토론이 완료되면 Claude가 최종 결론을 작성합니다.</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ClaudeState Claude { get; set; } = default!;
+}

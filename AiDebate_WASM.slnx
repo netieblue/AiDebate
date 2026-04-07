@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="DebateApp.Client/DebateApp.Client.csproj" />
+  <Project Path="DebateApp.Server/DebateApp.Server.csproj" />
+  <Project Path="DebateApp.Shared/DebateApp.Shared.csproj" />
+</Solution>

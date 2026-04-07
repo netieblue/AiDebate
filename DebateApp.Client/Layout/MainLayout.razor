@@ -1,0 +1,20 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<nav class="site-nav">
+    <a class="site-nav__logo" href="/">AiDebate</a>
+    <div class="site-nav__links">
+        <NavLink class="site-nav__link" href="/" Match="NavLinkMatch.All">토론</NavLink>
+        <NavLink class="site-nav__link" href="/about">소개</NavLink>
+    </div>
+</nav>
+
+<div>
+    @Body
+</div>
+
+<div id="blazor-error-ui">
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
